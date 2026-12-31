@@ -25,11 +25,7 @@ test('COMMAND_BOT_DRAW', async () => {
   } catch (err) {
     console.error(err);
   }
-  expect(getPrompt(MOCK_USER_01).messages.length).toEqual(5);
-  const replies = results.map(({ messages }) => messages.map(({ originalContentUrl }) => originalContentUrl));
-  expect(replies).toEqual(
-    [
-      [MOCK_TEXT_OK],
-    ],
-  );
+  expect(getPrompt(MOCK_USER_01).messages.length).toEqual(3);
+  expect(results[0].messages[0].text).toContain('已關閉');
+  expect(global.fetch).not.toHaveBeenCalled();
 }, TIMEOUT);

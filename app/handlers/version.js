@@ -18,11 +18,11 @@ const exec = (context) => check(context) && (
   async () => {
     updateHistory(context.id, (history) => history.erase());
     const current = getVersion();
-    const latest = await fetchVersion();
+    const latest = await fetchVersion().catch(() => null);
     const isLatest = current === latest;
     const text = t('__COMMAND_SYS_VERSION_REPLY')(current, isLatest);
     context.pushText(text, GENERAL_COMMANDS);
-    if (!isLatest) context.pushText(t('__MESSAGE_NEW_VERSION_AVAILABLE')(latest));
+    if (latest && !isLatest) context.pushText(t('__MESSAGE_NEW_VERSION_AVAILABLE')(latest));
     return context;
   }
 )();

@@ -13,8 +13,8 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  removePrompt(MOCK_USER_01);
-  removePrompt(MOCK_USER_02);
+  removePrompt(`${MOCK_GROUP_01}:${MOCK_USER_01}`);
+  removePrompt(`${MOCK_GROUP_01}:${MOCK_USER_02}`);
 });
 
 test('COMMAND_ENQUIRE', async () => {
@@ -32,8 +32,8 @@ test('COMMAND_ENQUIRE', async () => {
   } catch (err) {
     console.error(err);
   }
-  expect(getPrompt(MOCK_USER_01).messages.length).toEqual(5);
-  expect(getPrompt(MOCK_USER_02).messages.length).toEqual(6);
+  expect(getPrompt(`${MOCK_GROUP_01}:${MOCK_USER_01}`).messages.length).toEqual(5);
+  expect(getPrompt(`${MOCK_GROUP_01}:${MOCK_USER_02}`).messages.length).toEqual(6);
   const replies = results.map(({ messages }) => messages.map(({ text }) => text));
   expect(replies).toEqual(
     [

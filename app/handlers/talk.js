@@ -1,6 +1,6 @@
 import config from '../../config/index.js';
 import { t } from '../../locales/index.js';
-import { ROLE_AI, ROLE_HUMAN } from '../../services/openai.js';
+import { ROLE_AI, ROLE_HUMAN } from '../../services/gemini.js';
 import { generateCompletion } from '../../utils/index.js';
 import { COMMAND_BOT_CONTINUE, COMMAND_BOT_FORGET, COMMAND_BOT_TALK } from '../commands/index.js';
 import Context from '../context.js';
@@ -13,6 +13,7 @@ import { getPrompt, setPrompt } from '../prompt/index.js';
  */
 const check = (context) => (
   context.hasCommand(COMMAND_BOT_TALK)
+  || context.question
   || context.hasBotName
   || context.source.bot.isActivated
 );
@@ -23,18 +24,15 @@ const check = (context) => (
  */
 const exec = (context) => check(context) && (
   async () => {
-    const prompt = getPrompt(context.userId);
+    const prompt = getPrompt(context.sessionId).copy();
     try {
-      if (context.event.isText) {
-        prompt.write(ROLE_HUMAN, `${t('__COMPLETION_DEFAULT_AI_TONE')(config.BOT_TONE)}${context.trimmedText}`).write(ROLE_AI);
-      }
-      if (context.event.isImage) {
-        const { trimmedText } = context;
-        prompt.writeImage(ROLE_HUMAN, trimmedText).write(ROLE_AI);
-      }
-      const { text, isFinishReasonStop } = await generateCompletion({ prompt });
+      const question = context.event.isImage ? t('__COMPLETION_VISION') : context.trimmedText;
+      prompt.write(ROLE_HUMAN, `${t('__COMPLETION_DEFAULT_AI_TONE')(config.BOT_TONE)}${question}`).write(ROLE_AI);
+      const result = await generateCompletion({ prompt, context, allowDraw: true });
+      if (!result) return context;
+      const { text, isFinishReasonStop } = result;
       prompt.patch(text);
-      setPrompt(context.userId, prompt);
+      setPrompt(context.sessionId, prompt);
       updateHistory(context.id, (history) => history.write(config.BOT_NAME, text));
       const actions = isFinishReasonStop ? [COMMAND_BOT_FORGET] : [COMMAND_BOT_CONTINUE];
       context.pushText(text, actions);

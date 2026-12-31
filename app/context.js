@@ -1,5 +1,4 @@
 import { AxiosError } from 'axios';
-import fs from 'fs';
 import config from '../config/index.js';
 import { t } from '../locales/index.js';
 import {
@@ -15,6 +14,7 @@ import {
   generateTranscription,
 } from '../utils/index.js';
 import { Command, COMMAND_BOT_FORGET, COMMAND_BOT_RETRY } from './commands/index.js';
+import { configure } from './model-settings.js';
 import { updateHistory } from './history/index.js';
 import {
   ImageMessage, Message, TemplateMessage, TextMessage,
@@ -48,6 +48,12 @@ class Context {
    */
   constructor(event) {
     this.event = event;
+    this.deadline = Date.now() + 45000;
+    this.usage = [];
+  }
+
+  get sessionId() {
+    return this.event.isGroup ? `${this.groupId}:${this.userId}` : this.userId;
   }
 
   get id() {
@@ -81,8 +87,9 @@ class Context {
    */
   get trimmedText() {
     if (this.event.isText) {
-      const text = this.event.text.replaceAll('　', ' ').replace(config.BOT_NAME, '').trim();
-      return addMark(text);
+      if (this.question) return addMark(this.question);
+      const text = this.event.text.replaceAll('　', ' ').trim();
+      return addMark(this.hasBotName ? text.slice(config.BOT_NAME.length).trim() || text : text);
     }
     if (this.event.isAudio) {
       const text = this.transcription.replace(config.BOT_NAME, '').trim();
@@ -103,10 +110,6 @@ class Context {
       const text = this.transcription.toLowerCase();
       return text.startsWith(config.BOT_NAME.toLowerCase());
     }
-    if (this.event.isImage) {
-      const text = this.transcription.toLowerCase();
-      return text.startsWith(config.BOT_NAME.toLowerCase());
-    }
     return false;
   }
 
@@ -114,6 +117,7 @@ class Context {
     try {
       this.validate();
       await this.register();
+      if (configure(this)) return this;
     } catch (err) {
       return this.pushError(err);
     }
@@ -131,7 +135,7 @@ class Context {
         return this.pushError(err);
       }
     }
-    updateHistory(this.id, (history) => history.write(this.source.name, this.trimmedText));
+    updateHistory(this.id, (history) => history.write(this.source.name, this.event.isImage ? '[圖片]' : this.trimmedText));
     return this;
   }
 
@@ -180,9 +184,7 @@ class Context {
 
   async transcribeAudio() {
     const buffer = await fetchAudio(this.event.messageId);
-    const file = `/tmp/${this.event.messageId}.m4a`;
-    fs.writeFileSync(file, buffer);
-    const { text } = await generateTranscription({ file, buffer });
+    const { text } = await generateTranscription({ buffer, context: this });
     this.transcription = convertText(text);
   }
 
@@ -201,6 +203,7 @@ class Context {
     text,
     aliases,
   }) {
+    if (this.event.isImage || this.question) return false;
     const content = this.trimmedText.toLowerCase();
     if (aliases.some((alias) => content.startsWith(alias.toLowerCase()))) return true;
     if (content.startsWith(text.toLowerCase())) return true;
@@ -214,9 +217,14 @@ class Context {
    */
   pushText(text, actions = []) {
     if (!text) return this;
+    if (text.length > 4900 && this.messages.length < 3) {
+      const split = /[\uD800-\uDBFF]/.test(text[4899]) ? 4899 : 4900;
+      this.pushText(text.slice(0, split));
+      return this.pushText(text.slice(split), actions);
+    }
     const message = new TextMessage({
       type: MESSAGE_TYPE_TEXT,
-      text: convertText(text),
+      text: convertText(text.length > 4900 ? `${text.slice(0, 4899)}…` : text),
     });
     message.setQuickReply(actions);
     this.messages.push(message);

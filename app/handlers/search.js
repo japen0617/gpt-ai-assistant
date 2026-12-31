@@ -1,6 +1,6 @@
 import config from '../../config/index.js';
 import { t } from '../../locales/index.js';
-import { ROLE_AI, ROLE_HUMAN } from '../../services/openai.js';
+import { ROLE_AI, ROLE_HUMAN } from '../../services/gemini.js';
 import { fetchAnswer, generateCompletion } from '../../utils/index.js';
 import { COMMAND_BOT_CONTINUE, COMMAND_BOT_SEARCH } from '../commands/index.js';
 import Context from '../context.js';
@@ -20,8 +20,8 @@ const check = (context) => context.hasCommand(COMMAND_BOT_SEARCH);
 const exec = (context) => check(context) && (
   async () => {
     let trimmedText = context.trimmedText.replace(COMMAND_BOT_SEARCH.text, '');
-    const prompt = getPrompt(context.userId);
-    if (!config.SERPAPI_API_KEY) context.pushText(t('__ERROR_MISSING_ENV')('SERPAPI_API_KEY'));
+    const prompt = getPrompt(context.sessionId).copy();
+    if (!config.SERPAPI_API_KEY) return context.pushText(t('__ERROR_MISSING_ENV')('SERPAPI_API_KEY'));
     try {
       const { answer } = await fetchAnswer(trimmedText);
       trimmedText = `${t('__COMPLETION_SEARCH')(answer || t('__COMPLETION_SEARCH_NOT_FOUND'), trimmedText)}`;
@@ -30,9 +30,9 @@ const exec = (context) => check(context) && (
     }
     prompt.write(ROLE_HUMAN, `${trimmedText}`).write(ROLE_AI);
     try {
-      const { text, isFinishReasonStop } = await generateCompletion({ prompt });
+      const { text, isFinishReasonStop } = await generateCompletion({ prompt, context });
       prompt.patch(text);
-      setPrompt(context.userId, prompt);
+      setPrompt(context.sessionId, prompt);
       updateHistory(context.id, (history) => history.write(config.BOT_NAME, text));
       const actions = isFinishReasonStop ? [] : [COMMAND_BOT_CONTINUE];
       context.pushText(text, actions);

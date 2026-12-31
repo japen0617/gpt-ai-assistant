@@ -19,7 +19,7 @@ app.get('/', async (req, res) => {
     return;
   }
   const currentVersion = getVersion();
-  const latestVersion = await fetchVersion();
+  const latestVersion = await fetchVersion().catch(() => null);
   res.status(200).send({ status: 'OK', currentVersion, latestVersion });
 });
 

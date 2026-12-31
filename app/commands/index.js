@@ -1,3 +1,4 @@
+import config from '../../config/index.js';
 import { TYPE_ANALYZE, TYPE_SUM, TYPE_TRANSLATE } from '../../constants/command.js';
 import COMMAND_ANALYZE_ANALYZE from './analyze-analyze.js';
 import COMMAND_ANALYZE_LITERARILY from './analyze-literarily.js';
@@ -79,7 +80,7 @@ export const GENERAL_COMMANDS = [
   COMMAND_SYS_COMMAND,
   COMMAND_BOT_SUMMON_DEMO,
   COMMAND_BOT_TALK_DEMO,
-  COMMAND_BOT_DRAW_DEMO,
+  ...(config.GEMINI_IMAGE_ENABLED ? [COMMAND_BOT_DRAW_DEMO] : []),
   COMMAND_TRANSLATE_TO_EN,
   COMMAND_TRANSLATE_TO_JA,
   COMMAND_BOT_SEARCH_DEMO,

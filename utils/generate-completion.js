@@ -1,40 +1,30 @@
-import config from '../config/index.js';
-import { MOCK_TEXT_OK } from '../constants/mock.js';
-import { createChatCompletion, FINISH_REASON_STOP } from '../services/openai.js';
+import {
+  answer, decide, ROLE_AI, ROLE_HUMAN,
+} from '../services/gemini.js';
+import generateImage from './generate-image.js';
 
-class Completion {
-  text;
-
-  finishReason;
-
-  constructor({
-    text,
-    finishReason,
-  }) {
-    this.text = text;
-    this.finishReason = finishReason;
-  }
-
-  get isFinishReasonStop() {
-    return this.finishReason === FINISH_REASON_STOP;
-  }
-}
-
-/**
- * @param {Object} param
- * @param {Prompt} param.prompt
- * @returns {Promise<Completion>}
- */
-const generateCompletion = async ({
-  prompt,
+export const complete = async ({
+  prompt, context, continuation = false, allowDraw = false,
 }) => {
-  if (config.APP_ENV !== 'production') return new Completion({ text: MOCK_TEXT_OK });
-  const { data } = await createChatCompletion({ messages: prompt.messages });
-  const [choice] = data.choices;
-  return new Completion({
-    text: choice.message.content.trim(),
-    finishReason: choice.finish_reason,
-  });
+  const [system, ...messages] = prompt.messages;
+  const contents = messages.filter(({ role, content }) => role && content)
+    .map(({ role, content }) => ({ role, parts: [{ text: content }] }));
+  if (continuation || contents.at(-1)?.role === ROLE_AI) {
+    contents.push({ role: ROLE_HUMAN, parts: [{ text: '接續上一則回答，避免重複。' }] });
+  }
+  const last = contents.at(-1);
+  const input = last.parts[0].text;
+  if (context.event.isImage) {
+    const [header, data] = context.transcription.split(',');
+    last.parts.push({ inlineData: { mimeType: header.slice(5, -7), data } });
+  }
+  const previous = contents.slice(2, -1).slice(-2).map(({ parts }) => parts[0].text).join('\n');
+  const route = await decide(`背景：${previous.slice(-500)}\n最新需求：${input}`, context);
+  if (route === 'image' && allowDraw && !context.event.isImage) {
+    await generateImage({ prompt: input, context });
+    return null;
+  }
+  return answer(route === 'image' ? 'lite' : route, contents, context, system.content);
 };
 
-export default generateCompletion;
+export default complete;
