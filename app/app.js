@@ -15,6 +15,7 @@ import {
   talkHandler,
   versionHandler,
 } from './handlers/index.js';
+import { usageText } from './model-settings.js';
 import Context from './context.js';
 import Event from './models/event.js';
 
@@ -51,10 +52,15 @@ const handleEvents = async (events = []) => (
           .map((event) => new Context(event))
           .map((context) => context.initialize()),
       ))
-        .map((context) => (context.error ? context : handleContext(context))),
+        .map((context) => (context.error || context.messages.length ? context : handleContext(context))),
     ))
       .filter((context) => context.messages.length > 0)
-      .map((context) => replyMessage(context)),
+      .map((context) => {
+        if (context.info && context.usage.length && context.messages.length < 5) {
+          context.pushText(usageText(context));
+        }
+        return replyMessage(context);
+      }),
   ))
 );
 

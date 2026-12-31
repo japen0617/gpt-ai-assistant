@@ -1,7 +1,6 @@
-import { encode } from 'gpt-3-encoder';
 import config from '../../config/index.js';
 import { t } from '../../locales/index.js';
-import { ROLE_AI, ROLE_HUMAN, ROLE_SYSTEM } from '../../services/openai.js';
+import { ROLE_AI, ROLE_HUMAN, ROLE_SYSTEM } from '../../services/gemini.js';
 import { addMark } from '../../utils/index.js';
 import Message from './message.js';
 
@@ -26,8 +25,14 @@ class Prompt {
   }
 
   get tokenCount() {
-    const encoded = encode(this.toString());
-    return encoded.length;
+    // Approximate local history budget only. API usage supplies billed counts.
+    return Math.ceil(Buffer.byteLength(this.toString()) / 3);
+  }
+
+  copy() {
+    const copy = new Prompt();
+    copy.messages = this.messages.map(({ role, content }) => new Message({ role, content }));
+    return copy;
   }
 
   erase() {
@@ -42,31 +47,10 @@ class Prompt {
    * @param {string} content
    */
   write(role, content = '') {
-    if (this.messages.length >= MAX_MESSAGES || this.tokenCount >= MAX_TOKENS) {
-      this.messages.splice(3, 1);
-    }
     this.messages.push(new Message({ role, content: addMark(content) }));
-    return this;
-  }
-
-  /**
-   * @param {string} role
-   * @param {string} content
-   */
-  writeImage(role, content = '') {
-    const imageContent = [
-      {
-        type: 'text',
-        text: t('__COMPLETION_VISION'),
-      },
-      {
-        type: 'image_url',
-        image_url: {
-          url: content,
-        },
-      },
-    ];
-    this.messages.push(new Message({ role, content: imageContent }));
+    while (this.messages.length > 5 && (this.messages.length > MAX_MESSAGES || this.tokenCount > MAX_TOKENS)) {
+      this.messages.splice(3, 2);
+    }
     return this;
   }
 
