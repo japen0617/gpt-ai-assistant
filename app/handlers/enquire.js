@@ -7,26 +7,14 @@ import Context from '../context.js';
 import { getHistory, updateHistory } from '../history/index.js';
 import { getPrompt, setPrompt, Prompt } from '../prompt/index.js';
 
-/**
- * @param {Context} context
- * @returns {boolean}
- */
-const check = (context) => (
-  [...ENQUIRE_COMMANDS]
-    .sort((a, b) => b.text.length - a.text.length)
-    .some((command) => context.hasCommand(command))
-);
-
-/**
- * @param {Context} context
- * @returns {Promise<Context>}
- */
-const exec = (context) => check(context) && (
-  async () => {
+const exec = (context) => {
+  if (context.event.isImage || context.question) return false;
+  const command = getCommand(context.trimmedText);
+  if (!ENQUIRE_COMMANDS.includes(command)) return false;
+  return (async () => {
     updateHistory(context.id, (history) => history.erase());
-    const command = getCommand(context.trimmedText);
     const history = getHistory(context.id);
-    if (!history.lastMessage) return context;
+    if (!history.lastMessage) return context.pushText('目前沒有可處理的對話，請先傳送內容。');
     const reference = command.type === TYPE_TRANSLATE ? history.lastMessage.content : history.toString();
     const content = `${command.prompt}\n${t('__COMPLETION_QUOTATION_MARK_OPENING')}\n${reference}\n${t('__COMPLETION_QUOTATION_MARK_CLOSING')}`;
     const partial = (new Prompt()).write(ROLE_HUMAN, content);
@@ -44,7 +32,7 @@ const exec = (context) => check(context) && (
       context.pushError(err);
     }
     return context;
-  }
-)();
+  })();
+};
 
 export default exec;
