@@ -13,7 +13,11 @@ import {
   fetchUser,
   generateTranscription,
 } from '../utils/index.js';
-import { Command, COMMAND_BOT_FORGET, COMMAND_BOT_RETRY } from './commands/index.js';
+import {
+  Command, COMMAND_BOT_FORGET, COMMAND_BOT_RETRY, COMMAND_BOT_SEARCH,
+} from './commands/index.js';
+import { checkAccess, checkControls, roleFor } from './access.js';
+import { matchCommand } from '../utils/get-command.js';
 import { configure } from './model-settings.js';
 import { updateHistory } from './history/index.js';
 import {
@@ -48,6 +52,7 @@ class Context {
    */
   constructor(event) {
     this.event = event;
+    this.role = roleFor(event.userId);
     this.deadline = Date.now() + 45000;
     this.usage = [];
   }
@@ -115,6 +120,8 @@ class Context {
 
   async initialize() {
     try {
+      const denial = checkAccess(this);
+      if (denial) return this.pushText(denial);
       this.validate();
       await this.register();
       if (configure(this)) return this;
@@ -135,6 +142,9 @@ class Context {
         return this.pushError(err);
       }
     }
+    const denial = checkControls(this);
+    if (denial) return this.pushText(denial);
+    if (config.SEARCH_PROVIDER !== 'serpapi' && this.hasCommand(COMMAND_BOT_SEARCH)) return this;
     updateHistory(this.id, (history) => history.write(this.source.name, this.event.isImage ? '[圖片]' : this.trimmedText));
     return this;
   }
@@ -199,22 +209,31 @@ class Context {
    * @param {Array<string>} param.aliases
    * @returns {boolean}
    */
-  hasCommand({
-    text,
-    aliases,
-  }) {
-    if (this.event.isImage || this.question) return false;
-    const content = this.trimmedText.toLowerCase();
-    if (aliases.some((alias) => content.startsWith(alias.toLowerCase()))) return true;
-    if (content.startsWith(text.toLowerCase())) return true;
-    return false;
+  hasCommand(command) {
+    return !this.event.isImage && !this.question && Boolean(matchCommand(this.trimmedText, command));
   }
 
-  /**
-   * @param {string} text
-   * @param {Array<Command>} actions
-   * @returns {Context}
-   */
+  commandInput(command) {
+    const raw = this.event.isText ? this.event.text : this.transcription;
+    const input = (this.hasBotName ? raw.trim().slice(config.BOT_NAME.length) : raw).trim();
+    const name = matchCommand(input, command);
+    return name ? input.slice(name.length).trim() : '';
+  }
+
+  visibleActions(actions) {
+    return actions.filter((action) => {
+      if (this.event.isGroup && config.SEARCH_PROVIDER === 'gemini' && action.text === '/search') return false;
+      if (this.event.isGroup && action.text === '/whoami') return false;
+      return action !== COMMAND_BOT_FORGET || !this.event.isGroup || this.role === 'admin';
+    });
+  }
+
+  pushOriginalText(text) {
+    this.messages.push(new TextMessage({ text }));
+    return this;
+  }
+
+  /** Add a LINE text reply, splitting long answers when necessary. */
   pushText(text, actions = []) {
     if (!text) return this;
     if (text.length > 4900 && this.messages.length < 3) {
@@ -226,7 +245,7 @@ class Context {
       type: MESSAGE_TYPE_TEXT,
       text: convertText(text.length > 4900 ? `${text.slice(0, 4899)}…` : text),
     });
-    message.setQuickReply(actions);
+    message.setQuickReply(this.visibleActions(actions));
     this.messages.push(message);
     return this;
   }
@@ -243,7 +262,7 @@ class Context {
       originalContentUrl: url,
       previewImageUrl: url,
     });
-    message.setQuickReply(actions);
+    message.setQuickReply(this.visibleActions(actions));
     this.messages.push(message);
     return this;
   }
@@ -260,7 +279,7 @@ class Context {
       text,
       actions: buttons,
     });
-    message.setQuickReply(actions);
+    message.setQuickReply(this.visibleActions(actions));
     this.messages.push(message);
     return this;
   }

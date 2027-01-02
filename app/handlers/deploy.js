@@ -23,7 +23,7 @@ const exec = (context) => check(context) && (
       await deploy();
       context.pushText(COMMAND_SYS_DEPLOY.reply);
     } catch (err) {
-      context.pushError(err);
+      context.pushText('重新部署失敗，請檢查部署設定。');
     }
     return context;
   }

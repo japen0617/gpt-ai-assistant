@@ -60,11 +60,12 @@ export const decide = async (input, context) => {
   return 'lite';
 };
 
-export const generate = async (model, contents, context, system, image = false) => {
+export const generate = async (model, contents, context, system, { image, search } = {}) => {
   const body = {
     contents,
     generationConfig: image ? { responseModalities: ['IMAGE'] } : { maxOutputTokens: 4096, responseModalities: ['TEXT'] },
   };
+  if (search) body.tools = [{ google_search: {} }];
   if (system) body.systemInstruction = { parts: [{ text: system }] };
   const result = await request(`models/${encodeURIComponent(model)}:generateContent`, body, context, 29000);
   const { usageMetadata: usage, candidates } = result;
@@ -81,7 +82,7 @@ export const generate = async (model, contents, context, system, image = false) 
   if (image) return parts.find((part) => part.inlineData)?.inlineData;
   const text = parts.filter((part) => !part.thought).map((part) => part.text || '').join('').trim();
   if (!text) throw new Error('Gemini 沒有傳回文字，請縮短問題後重試。');
-  return { text, isFinishReasonStop: candidate.finishReason === 'STOP' };
+  return { text, grounding: candidate.groundingMetadata, isFinishReasonStop: candidate.finishReason === 'STOP' };
 };
 
 export const answer = async (route, contents, context, system) => {

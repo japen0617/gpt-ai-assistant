@@ -6,6 +6,8 @@ dotenv.config({
   path: env.NODE_ENV ? `.env.${env.NODE_ENV}` : '.env',
 });
 
+const ids = (value) => value.split(',').map((id) => id.trim()).filter(Boolean);
+
 const config = Object.freeze({
   APP_ENV: env.NODE_ENV || 'production',
   APP_DEBUG: env.APP_DEBUG === 'true' || false,
@@ -40,6 +42,9 @@ const config = Object.freeze({
   GEMINI_MODEL_IMAGE: env.GEMINI_MODEL_IMAGE || 'gemini-3.1-flash-lite-image',
   GEMINI_IMAGE_ENABLED: env.GEMINI_IMAGE_ENABLED === 'true',
   BLOB_READ_WRITE_TOKEN: env.BLOB_READ_WRITE_TOKEN || '',
+  LINE_ADMIN_IDS: ids(env.LINE_ADMIN_IDS || ''),
+  LINE_ALLOWED_USER_IDS: env.LINE_ALLOWED_USER_IDS ? ids(env.LINE_ALLOWED_USER_IDS) : null,
+  SEARCH_PROVIDER: env.SEARCH_PROVIDER || (env.SERPAPI_API_KEY ? 'serpapi' : 'gemini'),
   LINE_TIMEOUT: env.LINE_TIMEOUT || env.APP_API_TIMEOUT,
   LINE_CHANNEL_ACCESS_TOKEN: env.LINE_CHANNEL_ACCESS_TOKEN || null,
   LINE_CHANNEL_SECRET: env.LINE_CHANNEL_SECRET || null,

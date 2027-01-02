@@ -78,12 +78,15 @@ export const INFO_COMMANDS = [
 
 export const GENERAL_COMMANDS = [
   COMMAND_SYS_COMMAND,
-  COMMAND_BOT_SUMMON_DEMO,
   COMMAND_BOT_TALK_DEMO,
   ...(config.GEMINI_IMAGE_ENABLED ? [COMMAND_BOT_DRAW_DEMO] : []),
   COMMAND_TRANSLATE_TO_EN,
   COMMAND_TRANSLATE_TO_JA,
-  COMMAND_BOT_SEARCH_DEMO,
+  ...(config.SEARCH_PROVIDER === 'off' ? [] : [{ label: '網路搜尋', text: '/search' }]),
+  { label: '選擇模型', text: '/model' },
+  { label: '用量設定', text: '/info' },
+  { label: '我的權限', text: '/whoami' },
+  COMMAND_BOT_RETRY,
   COMMAND_BOT_FORGET,
   COMMAND_SUM_SUM,
   COMMAND_ANALYZE_ANALYZE,
