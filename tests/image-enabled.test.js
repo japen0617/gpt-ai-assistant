@@ -11,6 +11,11 @@ jest.mock('../config/index.js', () => ({
   BLOB_READ_WRITE_TOKEN: 'mock-token',
 }));
 
+test('enabled draw menu stays within LINE quick reply limit', async () => {
+  const [reply] = await handleEvents(createEvents(['/command']));
+  expect(reply.messages[0].quickReply.items).toHaveLength(13);
+});
+
 test('opt-in draw produces a LINE-compatible JPEG without real uploads', async () => {
   const png = await sharp({
     create: {

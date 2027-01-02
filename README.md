@@ -17,7 +17,84 @@
 | `GEMINI_IMAGE_ENABLED` | 預設 `false`。看圖、語音和文字功能不需要打開 |
 | `APP_DEBUG` | 維持 `false`，避免在日誌輸出對話 |
 
-日常聊天不需要 Vercel 管理權杖、Blob 或其他 AI 金鑰。舊版的搜尋指令是獨立的 SerpApi 查詢，只有另外設定 `SERPAPI_API_KEY` 才會送出搜尋字串。請勿為了聊天而設定部署掛鉤。
+日常聊天不需要 Vercel 管理權杖、Blob 或其他 AI 金鑰。建議先設定使用者名單，再將機器人加入群組。
+
+## 管理員與使用者
+
+1. 私訊機器人 `/whoami`，複製回覆中的 LINE userId。未授權者也能查自己的 ID。在群組中執行只會收到私訊提示。
+2. 在 Vercel 的環境變數填入 **同一個 Messaging API 頻道** 所收到的 userId，大小寫須完全一致。多個 ID 用英文逗號分隔。不要使用顯示名稱、LINE 帳號或群組 ID。
+3. 重新部署，私訊 `/whoami` 核對角色。名單由伺服器設定管理，無法在聊天中自行升級。
+
+| 變數 | 留空時 | 設定後 |
+| --- | --- | --- |
+| `LINE_ADMIN_IDS` | 無管理員，無人可重新部署或操作群組共用設定 | 名單內的人具管理權，也能使用一般功能 |
+| `LINE_ALLOWED_USER_IDS` | 所有具有 userId 的使用者都能使用一般功能，包括可能計費的 AI | 僅允許名單內的使用者及管理員 |
+
+**只供自己使用**時，把自己的 userId 同時填入兩個欄位。只填管理員欄位仍會開放一般功能。首次部署若要先限制使用，可先將使用者欄位填為 `pending`，用私訊取回 ID 後再換成正式名單。
+
+| 操作 | 一般使用者 | 管理員 |
+| --- | --- | --- |
+| 聊天、摘要、翻譯、模型設定及已啟用的媒體功能 | 可 | 可 |
+| 私訊搜尋、開關自己的自動回覆、清除自己的對話 | 可 | 可 |
+| 群組開關自動回覆、清除群組共用歷史 | 不可 | 可 |
+| 以文字私訊重新部署 | 不可 | 另需部署掛鉤 |
+
+機器人依通過 LINE 簽章驗證的事件來源判斷身分。未授權訊息不會註冊、下載媒體、呼叫 AI 或寫入聊天歷史。權限控制誰能操作機器人，群組裡的其他成員仍可閱讀群組回覆。請勿在群組傳送密鑰或私密資料。
+
+## LINE 指令與快捷選單
+
+傳送 `指令` 或 `/command`。選單會依私訊、群組、操作權限及功能開關調整。點「選擇模型」或「用量設定」可再點選模式。點「網路搜尋」只顯示用法，送出關鍵字才會查詢。生圖啟用後點繪圖示例會直接送出繪圖請求。[LINE 快速回覆](https://developers.line.biz/en/docs/messaging-api/using-quick-reply/)每則上限 13 個。
+
+以下以預設繁體中文介面為例。英文指令不分大小寫，結尾可以有句號、問號或驚嘆號。除提問、繪圖、搜尋和模型設定等需要參數的指令外，請單獨傳送指令。英文指令和參數之間請留空格。
+
+| 中文輸入 | 英文輸入 | 操作 |
+| --- | --- | --- |
+| 指令 | `/command` | 顯示選單 |
+| 請問、呼叫 | `/talk 問題` | 即使關閉自動回覆也可提問，亦可用「AI 你好」呼叫 |
+| 開啟自動回覆、說話、開始說話 | `/activate` | 開啟目前私訊或群組的自動回答 |
+| 關閉自動回覆、閉嘴、停止說話 | `/deactivate` | 停止一般訊息的自動回答，仍接受指令 |
+| 忘記、重來 | `/forget` | 清除自己的當前模型上下文和目前聊天室共用歷史，不刪 LINE 訊息或其他人的個人上下文 |
+| 繼續、重試 | `/continue`、`/retry` | 接續回答、重新生成上一個一般回答 |
+| 查詢、搜尋、查找 | `/search 關鍵字` | 查詢網路，詳見下節 |
+| 請畫、畫、描繪 | `/draw 描述` | 產生圖片，預設關閉 |
+| 版本、文件、回報 | `/version`、`/doc`、`/report` | 比對上游版本、開啟[原版文件](https://memochou1993.github.io/gpt-ai-assistant-docs/)或取得原作者的 Issues 連結，不會自動送出問題 |
+| 重新啟動 | `/restart` | 觸發 Vercel 重新部署，僅限管理員文字私訊。未設定 `VERCEL_DEPLOY_HOOK_URL` 時不會執行 |
+
+### 摘要、分析與翻譯
+
+先送出內容，再另送下表的指令。例如先關閉自動回覆，貼上會議內容後傳送 `/sum`。摘要和分析使用近期聊天室記錄，翻譯只取上一則記錄，也可能是 AI 的回答。若要分析新內容，可直接傳送「請分析這段內容……」。
+
+| 功能 | 中文指令 | 對應英文指令 |
+| --- | --- | --- |
+| 摘要與意見 | 總結、建議 | `/sum`、`/advise` |
+| 情境回應 | 道歉、安慰、鼓勵 | `/apologize`、`/comfort`、`/encourage` |
+| 情境回應 | 抱怨、譴責、嘲諷 | `/complain`、`/blame`、`/laugh` |
+| 一般、文學、數學 | 分析、文學分析、數學分析 | `/analyze`、`/analyze-literarily`、`/analyze-mathematically` |
+| 其他觀點 | 心理學分析、哲學分析、命理學分析 | `/analyze-psychologically`、`/analyze-philosophically`、`/analyze-numerologically` |
+| 翻譯 | 上一句翻成英文、上一句翻成日文 | `/translate-to-en`、`/translate-to-ja` |
+
+### 群組、語音、圖片與個人化
+
+- 私訊與每個群組的個人模型上下文分開。群組摘要和翻譯使用群組共用歷史。關閉自動回覆仍會處理授權成員的訊息、轉錄語音並保留近期紀錄，可能產生費用。
+- 傳送 LINE 語音會先轉成文字，再交給指令或聊天處理。自動回覆開啟時，直接傳圖片可請模型描述圖片。歷史摘要只保留圖片占位文字。未支援檔案附件或影片。
+- `APP_LANG` 預設 `zh_TW`，原版語系另有 `zh_CN`、`zh`、`en`、`ja`。新增的權限與模型設定提示採繁體中文。
+- `BOT_NAME` 預設 `AI`，`BOT_DEACTIVATED=true` 讓新聊天室預設保持安靜。可用 `BOT_TONE` 指定語氣，`APP_INIT_PROMPT` 設定系統提示，`HUMAN_NAME`、`HUMAN_INIT_PROMPT`、`BOT_INIT_PROMPT` 設定起始角色和對話。
+- `APP_MAX_USERS` 和 `APP_MAX_GROUPS` 預設各 1000。個人上下文的 `APP_MAX_PROMPT_MESSAGES` 預設 20，`APP_MAX_PROMPT_TOKENS` 預設 8192，Token 以本機估算。共用歷史各取一半，預設最多約 10 則。
+- 未設定 Vercel 管理權杖時，開關只在目前執行個體有效。舊版選用的 `VERCEL_ACCESS_TOKEN` 搭配 `VERCEL_PROJECT_NAME`、`VERCEL_TEAM_ID` 可將來源和開關寫入 `APP_STORAGE`，不會永久保存完整對話。一般使用建議留空。
+
+## Gemini 網路搜尋
+
+私訊 `/search 台北今天的天氣` 或 `搜尋台北今天的天氣`。一般聊天不會自動上網。切換 `SEARCH_PROVIDER` 後需重新部署。
+
+| 值 | 行為 |
+| --- | --- |
+| `gemini` | 使用現有 `GEMINI_API_KEY` 和 Google Search 工具。自動模式直接使用 `GEMINI_MODEL_STANDARD`，手動模式使用所選模型。只送這次的關鍵字，不附上過往聊天 |
+| `serpapi` | 相容舊版。另設 `SERPAPI_API_KEY`，可選 `SERPAPI_LOCATION` 和 `SERPAPI_TIMEOUT`。由 SerpApi 取得摘要再交給 AI，可在群組使用 |
+| `off` | 停用搜尋並隱藏按鈕 |
+
+未指定提供者時，既有 SerpApi 金鑰會沿用原服務，否則使用 Gemini。搜尋失敗不會自動送往另一家服務。Gemini 搜尋可能額外計費，`/info` 只估算模型 Token。請先核對[模型支援與費用](https://ai.google.dev/gemini-api/docs/google-search)。
+
+依 [Google 搜尋結果使用條款](https://ai.google.dev/gemini-api/terms)，本版僅在私訊回覆 Gemini 搜尋結果。LINE 文字訊息會列出來源，並將回傳的搜尋建議以標籤與直接連結顯示。缺少可核對的來源、無法解析建議或結果過長時會提示重試。搜尋答案不加入模型上下文或摘要，想重新搜尋請再次輸入 `/search 關鍵字`。正式上線前請用實際帳戶確認來源及建議在 LINE 的呈現。
 
 ## 選擇模型
 

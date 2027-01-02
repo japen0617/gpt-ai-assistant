@@ -57,7 +57,10 @@ const handleEvents = async (events = []) => (
       .filter((context) => context.messages.length > 0)
       .map((context) => {
         if (context.info && context.usage.length && context.messages.length < 5) {
+          const previous = context.messages.at(-1);
           context.pushText(usageText(context));
+          context.messages.at(-1).quickReply = previous.quickReply;
+          previous.quickReply = undefined;
         }
         return replyMessage(context);
       }),

@@ -8,7 +8,7 @@ export default async ({ prompt, context }) => {
   if (!config.BLOB_READ_WRITE_TOKEN) return context.pushText('生圖尚未設定圖片儲存空間。');
   const image = await generate(config.GEMINI_MODEL_IMAGE, [
     { role: 'user', parts: [{ text: prompt }] },
-  ], context, null, true);
+  ], context, null, { image: true });
   if (!image?.data) throw new Error('沒有收到生成的圖片。');
   const { default: sharp } = await import('sharp');
   const { put } = await import('@vercel/blob');

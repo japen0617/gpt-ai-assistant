@@ -4,6 +4,7 @@ import Command from './command.js';
 
 export default new Command({
   type: TYPE_SYSTEM,
+  aliases: ['/retry', 'Retry'],
   label: t('__COMMAND_BOT_RETRY_LABEL'),
   text: t('__COMMAND_BOT_RETRY_TEXT'),
 });

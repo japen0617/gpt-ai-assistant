@@ -34,3 +34,9 @@ test('COMMAND_SYS_COMMAND', async () => {
     ],
   );
 }, TIMEOUT);
+
+test('no admins configured means deployment is denied, even by direct message', async () => {
+  const [result] = await handleEvents(createEvents(['/restart']));
+  expect(result.messages[0].text).toContain('僅限管理員');
+  expect(global.fetch).not.toHaveBeenCalled();
+});

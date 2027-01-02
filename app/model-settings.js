@@ -20,10 +20,10 @@ export const configure = (context) => {
   const [, name, value] = command;
   if (name === 'model') {
     if (value === 'auto' || Object.hasOwn(models, value)) prefs.mode = value;
-    context.pushText(`目前模型：${models[prefs.mode] || '自動選擇'}\n/model auto | lite | flash | helium\n單次指定：/lite 問題、/flash 問題、/helium 問題`);
+    context.pushText(`目前模型：${models[prefs.mode] || '自動選擇'}\n/model auto | lite | flash | helium\n單次指定：/lite 問題、/flash 問題、/helium 問題`, ['auto', 'lite', 'flash', 'helium'].map((label) => ({ label, text: `/model ${label}` })));
   } else {
     if (['on', 'off'].includes(value)) prefs.info = value === 'on';
-    context.pushText(`用量資訊：${prefs.info ? '開啟' : '關閉'}（/info on 或 /info off）`);
+    context.pushText(`用量資訊：${prefs.info ? '開啟' : '關閉'}（/info on 或 /info off）`, [{ label: '顯示用量', text: '/info on' }, { label: '隱藏用量', text: '/info off' }]);
   }
   settings.set(sessionId, prefs);
   return true;
@@ -48,5 +48,6 @@ export const usageText = (context) => {
   });
   if (context.fallback) lines.push('已使用備援模型');
   if (Number.isFinite(total)) lines.push(`本次牌價估計 US$${total.toFixed(6)}`);
+  if (context.googleSearch) lines.push('估算未含 Google 搜尋費用');
   return lines.join('\n');
 };
